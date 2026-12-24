@@ -151,7 +151,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const Spacer(),
             if (_lastRefreshed != null && isVerified)
               Text(
-                'Updated ${DateFormat('hh:mm a').format(_lastRefreshed!)}',
+                MediaQuery.of(context).size.width < 600
+                    ? DateFormat('hh:mm a').format(_lastRefreshed!)
+                    : 'Updated ${DateFormat('hh:mm a').format(_lastRefreshed!)}',
                 style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
               ),
           ],
@@ -328,6 +330,81 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final lowStockProducts = data['low_stock_products'] as List? ?? [];
     final topProducts = data['top_products_today'] as List? ?? [];
 
+    // ---------- Phone layout: everything scrolls together ----------
+    if (MediaQuery.of(context).size.width < 600) {
+      Widget card(IconData icon, Color color, String label, String value, Color valueColor) => _buildStatCard(
+            icon: icon,
+            iconColor: color,
+            label: label,
+            value: value,
+            valueColor: valueColor,
+            accentColor: color,
+            compact: true,
+          );
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildReportingRangeCard(provider, compact: true),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: _buildNewBillButton(height: 46)),
+                const SizedBox(width: 10),
+                Expanded(child: _buildRecentBillsButton(height: 46)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 76,
+              child: _buildStatCard(
+                icon: Icons.trending_up_outlined,
+                iconColor: const Color(0xFF2563EB),
+                label: data['sales_label']?.toString().toUpperCase() ?? "TODAY'S SALES",
+                value: currencyFormat.format(todaySales),
+                valueColor: const Color(0xFF0F172A),
+                accentColor: const Color(0xFF2563EB),
+                valueFontSize: 22,
+              ),
+            ),
+            const SizedBox(height: 10),
+            GridView(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                mainAxisExtent: 66,
+              ),
+              children: [
+                card(Icons.insights_outlined, const Color(0xFF10B981),
+                    data['profit_label']?.toString().toUpperCase() ?? 'EST. PROFIT',
+                    currencyFormat.format(todayProfit), const Color(0xFF059669)),
+                card(Icons.receipt_long_outlined, const Color(0xFF7C3AED),
+                    data['bills_label']?.toString().toUpperCase() ?? 'BILLS CREATED',
+                    todayBillCount.toString(), const Color(0xFF0F172A)),
+                card(Icons.money_outlined, const Color(0xFF16A34A),
+                    data['cash_label']?.toString().toUpperCase() ?? 'CASH COLLECTED',
+                    currencyFormat.format(todayCash), const Color(0xFF16A34A)),
+                card(Icons.qr_code_outlined, const Color(0xFF0891B2),
+                    data['upi_label']?.toString().toUpperCase() ?? 'UPI COLLECTED',
+                    currencyFormat.format(todayUpi), const Color(0xFF0891B2)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _buildOutstandingCard(totalOutstanding, compact: true),
+            const SizedBox(height: 12),
+            _buildStockStatusTable(data['all_stock_products'] as List? ?? [], lowStockProducts, compact: true),
+            const SizedBox(height: 12),
+            _buildTopProductsPanel(topProducts, title: data['top_label']?.toString(), compact: true),
+          ],
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -498,9 +575,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     required String value,
     required Color valueColor,
     required Color accentColor,
+    bool compact = false,
+    double? valueFontSize,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 16, vertical: compact ? 8 : 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
@@ -516,15 +595,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: Row(
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: compact ? 32 : 40,
+            height: compact ? 32 : 40,
             decoration: BoxDecoration(
               color: accentColor.withOpacity(0.1),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(icon, color: iconColor, size: 20),
+            child: Icon(icon, color: iconColor, size: compact ? 17 : 20),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: compact ? 8 : 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -532,23 +611,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF94A3B8),
-                    letterSpacing: 0.8,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: valueColor,
-                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: compact ? 9 : 10,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF94A3B8),
+                    letterSpacing: compact ? 0.3 : 0.8,
+                  ),
+                ),
+                SizedBox(height: compact ? 2 : 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    style: TextStyle(
+                      fontSize: valueFontSize ?? (compact ? 15 : 18),
+                      fontWeight: FontWeight.bold,
+                      color: valueColor,
+                    ),
+                    maxLines: 1,
+                  ),
                 ),
               ],
             ),
@@ -558,7 +642,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildOutstandingCard(double totalOutstanding) {
+  Widget _buildOutstandingCard(double totalOutstanding, {bool compact = false}) {
     final isPositive = totalOutstanding > 0;
 
     return Container(
@@ -595,7 +679,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               size: 22,
             ),
           ),
-          const SizedBox(width: 16),
+          SizedBox(width: compact ? 12 : 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -610,12 +694,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  currencyFormat.format(totalOutstanding),
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: isPositive ? const Color(0xFFDC2626) : const Color(0xFF16A34A),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    currencyFormat.format(totalOutstanding),
+                    style: TextStyle(
+                      fontSize: compact ? 20 : 22,
+                      fontWeight: FontWeight.bold,
+                      color: isPositive ? const Color(0xFFDC2626) : const Color(0xFF16A34A),
+                    ),
                   ),
                 ),
               ],
@@ -627,8 +715,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Navigator.pushNamed(context, '/ledger');
               },
               icon: const Icon(Icons.arrow_forward, size: 16),
-              label: const Text('View Ledgers', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              label: Text(compact ? 'Ledgers' : 'View Ledgers', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
               style: OutlinedButton.styleFrom(
+                padding: compact ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8) : null,
+                visualDensity: compact ? VisualDensity.compact : null,
                 foregroundColor: const Color(0xFFDC2626),
                 side: const BorderSide(color: Color(0xFFFCA5A5)),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -639,7 +729,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildStockStatusTable(List allProducts, List lowStockProducts) {
+  Widget _buildStockStatusTable(List allProducts, List lowStockProducts, {bool compact = false}) {
     // Sort and filter: only include products where stock <= min_stock_level (low or out of stock)
     final sorted = List<Map<String, dynamic>>.from(
       allProducts.map((p) => Map<String, dynamic>.from(p as Map))
@@ -677,7 +767,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           );
 
     return Container(
-      constraints: const BoxConstraints(minHeight: 320),
+      constraints: BoxConstraints(minHeight: compact ? 0 : 320),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -695,7 +785,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: [
           // Header
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 20, vertical: compact ? 12 : 16),
             decoration: const BoxDecoration(
               border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
             ),
@@ -711,11 +801,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: const Icon(Icons.inventory_2_outlined, color: Color(0xFFF97316), size: 18),
                 ),
                 const SizedBox(width: 12),
-                const Text(
-                  'STOCK STATUS',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569), letterSpacing: 0.5),
+                const Expanded(
+                  child: Text(
+                    'STOCK STATUS',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF475569), letterSpacing: 0.5),
+                  ),
                 ),
-                const Spacer(),
                 if (totalItems > 0)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -800,7 +893,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 final Color statusBg = isOut ? const Color(0xFFFEF2F2) : const Color(0xFFFFF7ED);
 
                 return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 20, vertical: compact ? 10 : 12),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -820,7 +913,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 4),
-                            Row(
+                            Wrap(
+                              spacing: 0,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 if (brand.isNotEmpty) ...[
                                   Container(
@@ -877,7 +973,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             if (totalPages > 1)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 20, vertical: compact ? 4 : 12),
                 decoration: const BoxDecoration(
                   border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
                 ),
@@ -896,7 +992,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       children: [
                         IconButton(
                           icon: const Icon(Icons.chevron_left, size: 20),
-                          padding: EdgeInsets.zero,
+                          padding: compact ? const EdgeInsets.all(8) : EdgeInsets.zero,
                           constraints: const BoxConstraints(),
                           color: const Color(0xFF475569),
                           disabledColor: const Color(0xFFCBD5E1),
@@ -911,7 +1007,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         const SizedBox(width: 16),
                         IconButton(
                           icon: const Icon(Icons.chevron_right, size: 20),
-                          padding: EdgeInsets.zero,
+                          padding: compact ? const EdgeInsets.all(8) : EdgeInsets.zero,
                           constraints: const BoxConstraints(),
                           color: const Color(0xFF475569),
                           disabledColor: const Color(0xFFCBD5E1),
@@ -936,9 +1032,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
 
 
-  Widget _buildTopProductsPanel(List topProducts, {String? title}) {
+  Widget _buildTopProductsPanel(List topProducts, {String? title, bool compact = false}) {
     return Container(
-      constraints: const BoxConstraints(minHeight: 320),
+      constraints: BoxConstraints(minHeight: compact ? 0 : 320),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -956,7 +1052,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: [
           // Header
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 20, vertical: compact ? 12 : 16),
             decoration: const BoxDecoration(
               border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
             ),
@@ -972,13 +1068,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: const Icon(Icons.emoji_events_outlined, color: Color(0xFF2563EB), size: 18),
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  title?.toUpperCase() ?? 'TOP 5 PRODUCTS TODAY',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF475569),
-                    letterSpacing: 0.5,
+                Expanded(
+                  child: Text(
+                    title?.toUpperCase() ?? 'TOP 5 PRODUCTS TODAY',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF475569),
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ),
               ],
@@ -1028,7 +1128,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 }
 
                 return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 20, vertical: compact ? 10 : 12),
                   child: Row(
                     children: [
                       Container(
@@ -1044,7 +1144,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: rankText),
                         ),
                       ),
-                      const SizedBox(width: 14),
+                      SizedBox(width: compact ? 10 : 14),
                       Expanded(
                         child: Text(
                           product['product_name'] ?? '',
@@ -1061,6 +1161,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                         child: Text(
                           '$totalQty sold',
+                          maxLines: 1,
                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
                         ),
                       ),
@@ -1074,7 +1175,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildReportingRangeCard(DashboardProvider provider) {
+  Widget _buildReportingRangeCard(DashboardProvider provider, {bool compact = false}) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -1088,18 +1189,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 16, vertical: compact ? 6 : 12),
       child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
               const Icon(Icons.calendar_view_day_outlined, size: 18, color: Color(0xFF2563EB)),
               const SizedBox(width: 8),
-              const Text(
-                'Reporting Range: ',
-                style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F172A), fontSize: 13.5),
-              ),
-              const SizedBox(width: 16),
+              if (!compact) ...[
+                const Text(
+                  'Reporting Range: ',
+                  style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F172A), fontSize: 13.5),
+                ),
+                const SizedBox(width: 16),
+              ],
               _buildRangeChip(provider, 'today', 'Today'),
               const SizedBox(width: 8),
               _buildRangeChip(provider, 'weekly', 'This Week'),
@@ -1115,7 +1218,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildNewBillButton({double? width}) {
+  Widget _buildNewBillButton({double? width, double height = 52}) {
     return SizedBox(
       width: width,
       child: ElevatedButton.icon(
@@ -1125,7 +1228,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         style: ElevatedButton.styleFrom(
           backgroundColor: const Color(0xFF2563EB),
           foregroundColor: Colors.white,
-          minimumSize: const Size(double.infinity, 52),
+          minimumSize: Size(double.infinity, height),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           elevation: 0,
         ),
@@ -1133,7 +1236,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildRecentBillsButton({double? width}) {
+  Widget _buildRecentBillsButton({double? width, double height = 52}) {
     return SizedBox(
       width: width,
       child: ElevatedButton.icon(
@@ -1143,7 +1246,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         style: ElevatedButton.styleFrom(
           backgroundColor: const Color(0xFF10B981),
           foregroundColor: Colors.white,
-          minimumSize: const Size(double.infinity, 52),
+          minimumSize: Size(double.infinity, height),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           elevation: 0,
         ),

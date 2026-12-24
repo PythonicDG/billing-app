@@ -220,15 +220,34 @@ class _BillingScreenState extends State<BillingScreen> {
       child: Scaffold(
         backgroundColor: const Color(0xFFF1F5F9),
         appBar: AppBar(
+          titleSpacing: isWidePOSLayout ? null : 0,
           title: Row(
             children: [
               const Icon(Icons.bolt, color: Color(0xFF2563EB)),
-              const SizedBox(width: 8),
-              Text(
-                billingProvider.editingInvoiceId != null ? 'Update Bill' : 'Vighnaharta POS Billing',
-                style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5, color: Color(0xFF0F172A)),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  billingProvider.editingInvoiceId != null
+                      ? 'Update Bill'
+                      : (screenWidth < 600 ? 'POS Billing' : 'Vighnaharta POS Billing'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5, color: Color(0xFF0F172A)),
+                ),
               ),
-              if (billingProvider.editingInvoiceId != null) ...[
+              if (billingProvider.editingInvoiceId != null && screenWidth < 600)
+                IconButton(
+                  tooltip: 'Cancel Edit',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.cancel_outlined, size: 20, color: Color(0xFFEF4444)),
+                  onPressed: () {
+                    billingProvider.clearCart();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Edit mode cancelled. Cart cleared.'))
+                    );
+                  },
+                ),
+              if (billingProvider.editingInvoiceId != null && screenWidth >= 600) ...[
                 const SizedBox(width: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -406,8 +425,8 @@ class _BillingScreenState extends State<BillingScreen> {
               ),
               onPressed: () => _showMobileCartBottomSheet(context, billingProvider),
               icon: const Icon(Icons.shopping_cart_checkout_outlined, size: 18),
-              label: const Text(
-                'CHECKOUT (Ctrl+B)',
+              label: Text(
+                MediaQuery.of(context).size.width < 600 ? 'CHECKOUT' : 'CHECKOUT (Ctrl+B)',
                 style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5),
               ),
             ),
@@ -574,7 +593,8 @@ class _BillingScreenState extends State<BillingScreen> {
                       ),
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      key: ValueKey('billing-page-$_currentPage'),
+                      padding: EdgeInsets.symmetric(horizontal: width < 600 ? 10 : 16, vertical: 8),
                       itemCount: paginatedProducts.length,
                       itemBuilder: (context, index) {
                         final product = paginatedProducts[index];
@@ -590,8 +610,12 @@ class _BillingScreenState extends State<BillingScreen> {
                     ),
         ),
 
-        // Numbered Pagination Controls
-        if (totalPages > 1)
+        // Compact pagination for phones
+        if (totalPages > 1 && MediaQuery.of(context).size.width < 700)
+          _buildMobilePagination(totalPages),
+
+        // Numbered Pagination Controls (tablet / desktop)
+        if (totalPages > 1 && MediaQuery.of(context).size.width >= 700)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
             decoration: const BoxDecoration(
@@ -875,6 +899,121 @@ class _BillingScreenState extends State<BillingScreen> {
     );
   }
 
+  // Phone pagination: [<<] [<]  1 … 4 [5] 6 … 12  [>] [>>]  — always fits the screen width
+  Widget _buildMobilePagination(int totalPages) {
+    void goTo(int page) {
+      setState(() {
+        _currentPage = page.clamp(1, totalPages);
+        _highlightedIndex = 0;
+      });
+    }
+
+    final bool canPrev = _currentPage > 1;
+    final bool canNext = _currentPage < totalPages;
+
+    Widget navButton(IconData icon, bool enabled, VoidCallback onTap, String tooltip, {bool primary = false}) {
+      final Color fg = !enabled
+          ? const Color(0xFFCBD5E1)
+          : (primary ? Colors.white : const Color(0xFF2563EB));
+      final Color bg = !enabled
+          ? const Color(0xFFF8FAFC)
+          : (primary ? const Color(0xFF2563EB) : const Color(0xFFEFF6FF));
+      return Tooltip(
+        message: tooltip,
+        child: Material(
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            borderRadius: BorderRadius.circular(10),
+            child: SizedBox(width: 40, height: 40, child: Icon(icon, size: 22, color: fg)),
+          ),
+        ),
+      );
+    }
+
+    // Page numbers: current ±1, plus first & last, with ellipses
+    final List<int?> pages = [];
+    final int start = (_currentPage - 1).clamp(1, totalPages);
+    final int end = (_currentPage + 1).clamp(1, totalPages);
+    if (start > 1) pages.add(1);
+    if (start > 2) pages.add(null);
+    for (int i = start; i <= end; i++) {
+      pages.add(i);
+    }
+    if (end < totalPages - 1) pages.add(null);
+    if (end < totalPages) pages.add(totalPages);
+
+    Widget pageChip(int? page) {
+      if (page == null) {
+        return const SizedBox(
+          width: 18,
+          child: Text('…', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.bold)),
+        );
+      }
+      final bool isCurrent = page == _currentPage;
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Material(
+          color: isCurrent ? const Color(0xFF2563EB) : Colors.white,
+          borderRadius: BorderRadius.circular(8),
+          child: InkWell(
+            onTap: isCurrent ? null : () => goTo(page),
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 34),
+              height: 34,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: isCurrent ? Colors.transparent : const Color(0xFFE2E8F0)),
+              ),
+              child: Text(
+                '$page',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: isCurrent ? Colors.white : const Color(0xFF475569),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            navButton(Icons.first_page_rounded, canPrev, () => goTo(1), 'First page'),
+            const SizedBox(width: 6),
+            navButton(Icons.chevron_left_rounded, canPrev, () => goTo(_currentPage - 1), 'Previous page'),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: pages.map(pageChip).toList(),
+                ),
+              ),
+            ),
+            navButton(Icons.chevron_right_rounded, canNext, () => goTo(_currentPage + 1), 'Next page', primary: true),
+            const SizedBox(width: 6),
+            navButton(Icons.last_page_rounded, canNext, () => goTo(totalPages), 'Last page'),
+          ],
+        ),
+      ),
+    );
+  }
+
   // Beautiful Amazon/Flipkart style Product Grid Card
   Widget _buildECommerceProductCard(Product product, BillingProvider billingProvider, {bool isHighlighted = false}) {
     final isInCart = billingProvider.cart.any((item) => item.product.uuid == product.uuid);
@@ -886,29 +1025,8 @@ class _BillingScreenState extends State<BillingScreen> {
     final availableStock = billingProvider.availableStock(product);
     final isOutOfStock = availableStock <= 0;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-      decoration: BoxDecoration(
-        color: isHighlighted ? const Color(0xFFEFF6FF) : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isHighlighted ? const Color(0xFF2563EB) : (isInCart ? const Color(0xFF2563EB).withOpacity(0.5) : const Color(0xFFE2E8F0)),
-          width: isHighlighted ? 1.5 : (isInCart ? 1.5 : 1),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: isHighlighted ? const Color(0xFF2563EB).withOpacity(0.1) : Colors.black.withOpacity(0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          // Icon and Details
-          Expanded(
-            flex: 40,
-            child: Column(
+    final bool isCompact = MediaQuery.of(context).size.width < 600;
+    final Widget infoSection = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
@@ -945,13 +1063,8 @@ class _BillingScreenState extends State<BillingScreen> {
                   ],
                 ),
               ],
-            ),
-          ),
-          
-          // Pricing
-          Expanded(
-            flex: 20,
-            child: Column(
+            );
+    final Widget priceSection = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
@@ -967,14 +1080,9 @@ class _BillingScreenState extends State<BillingScreen> {
                   style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 9),
                 ),
               ],
-            ),
-          ),
-          
-          // Unit Selection
-          Expanded(
-            flex: 30,
-            child: Center(
-              child: _buildUnitToggle(
+            );
+    final Widget unitToggle = _buildUnitToggle(
+                large: isCompact,
                 currentUnit: selectedUnit,
                 caseEnabled: product.piecesPerCase > 0,
                 caseDescription: product.piecesPerCase > 0
@@ -993,18 +1101,8 @@ class _BillingScreenState extends State<BillingScreen> {
                     });
                   }
                 },
-              ),
-            ),
-          ),
-          
-          const SizedBox(width: 12),
-          
-          // Action Button / Qty Control
-          Expanded(
-            flex: 20,
-            child: SizedBox(
-              height: 32,
-              child: cartItem != null
+              );
+    final Widget actionControl = cartItem != null
                   ? Container(
                       decoration: BoxDecoration(
                         color: Colors.white,
@@ -1080,11 +1178,55 @@ class _BillingScreenState extends State<BillingScreen> {
                         'ADD',
                         style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
                       ),
-                    ),
-            ),
+                    );
+    return Container(
+      padding: isCompact ? const EdgeInsets.fromLTRB(12, 10, 12, 10) : const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+      decoration: BoxDecoration(
+        color: isHighlighted ? const Color(0xFFEFF6FF) : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isHighlighted ? const Color(0xFF2563EB) : (isInCart ? const Color(0xFF2563EB).withOpacity(0.5) : const Color(0xFFE2E8F0)),
+          width: isHighlighted ? 1.5 : (isInCart ? 1.5 : 1),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: isHighlighted ? const Color(0xFF2563EB).withOpacity(0.1) : Colors.black.withOpacity(0.02),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
+      child: isCompact
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: infoSection),
+                    const SizedBox(width: 10),
+                    priceSection,
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(child: unitToggle),
+                    const SizedBox(width: 10),
+                    SizedBox(width: 116, height: 38, child: actionControl),
+                  ],
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(flex: 40, child: infoSection),
+                Expanded(flex: 20, child: priceSection),
+                Expanded(flex: 30, child: Center(child: unitToggle)),
+                const SizedBox(width: 12),
+                Expanded(flex: 20, child: SizedBox(height: 32, child: actionControl)),
+              ],
+            ),
     );
   }
 
@@ -1806,7 +1948,7 @@ class _BillingScreenState extends State<BillingScreen> {
   void _onConfirmPressed(BillingProvider provider) async {
     if (_formKey.currentState!.validate()) {
       final String? finalInvoiceId;
-      
+
       if (provider.editingInvoiceId != null) {
         final confirmed = await showDialog<bool>(
           context: context,
@@ -2250,14 +2392,14 @@ class _BillingScreenState extends State<BillingScreen> {
   }
 
   Widget _buildUnitToggle({required String currentUnit, required Function(String) onToggle,
-    required bool caseEnabled, required String caseDescription}) {
+    required bool caseEnabled, required String caseDescription, bool large = false}) {
     return Container(
-      height: 28,
+      height: large ? 38 : 28,
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(8)),
       child: Row(
         children: [
-          Expanded(child: _buildUnitOption('Unit', currentUnit == 'PIECE', () => onToggle('PIECE'))),
+          Expanded(child: _buildUnitOption('Unit', currentUnit == 'PIECE', () => onToggle('PIECE'), large: large)),
           const VerticalDivider(
             width: 7,
             thickness: 1,
@@ -2265,7 +2407,7 @@ class _BillingScreenState extends State<BillingScreen> {
             endIndent: 5,
             color: Color(0xFFCBD5E1),
           ),
-          Expanded(flex: 2, child: _buildUnitOption('Cent (10x)', currentUnit == 'CENT', () => onToggle('CENT'))),
+          Expanded(flex: large ? 3 : 2, child: _buildUnitOption('Cent (10x)', currentUnit == 'CENT', () => onToggle('CENT'), large: large)),
           const VerticalDivider(
             width: 7,
             thickness: 1,
@@ -2278,7 +2420,7 @@ class _BillingScreenState extends State<BillingScreen> {
             child: Opacity(
               opacity: caseEnabled ? 1 : 0.4,
               child: _buildUnitOption('Case', currentUnit == 'CASE',
-                () { if (caseEnabled) onToggle('CASE'); }),
+                () { if (caseEnabled) onToggle('CASE'); }, large: large),
             ),
           )),
         ],
@@ -2286,9 +2428,10 @@ class _BillingScreenState extends State<BillingScreen> {
     );
   }
 
-  Widget _buildUnitOption(String label, bool isSelected, VoidCallback onTap) {
+  Widget _buildUnitOption(String label, bool isSelected, VoidCallback onTap, {bool large = false}) {
     return GestureDetector(
       onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       child: Container(
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -2303,7 +2446,7 @@ class _BillingScreenState extends State<BillingScreen> {
             maxLines: 1,
             softWrap: false,
             style: TextStyle(
-              fontSize: 9.5,
+              fontSize: large ? 12.5 : 9.5,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
               color: isSelected ? Colors.white : const Color(0xFF64748B),
             ),

@@ -1017,14 +1017,10 @@ class _LedgerScreenState extends State<LedgerScreen> {
       return 0;
     });
 
-    return Container(
-      color: const Color(0xFFF8FAFC),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+    final isMobile = MediaQuery.of(context).size.width < 800;
+    final Widget headerCard = Container(
+            margin: EdgeInsets.all(isMobile ? 12 : 16),
+            padding: isMobile ? const EdgeInsets.all(14) : const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
@@ -1037,7 +1033,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                 ),
               ],
             ),
-            child: Row(
+            child: isMobile ? _buildMobileLedgerHeader(calculatedOutstanding) : Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 CircleAvatar(
@@ -1129,11 +1125,10 @@ class _LedgerScreenState extends State<LedgerScreen> {
                   ),
               ],
             ),
-          ),
-          
-          Container(
-            margin: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 8),
-            padding: const EdgeInsets.all(16),
+          );
+    final Widget summaryCard = Container(
+            margin: isMobile ? const EdgeInsets.fromLTRB(12, 0, 12, 4) : const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 8),
+            padding: EdgeInsets.all(isMobile ? 12 : 16),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(10),
@@ -1147,12 +1142,12 @@ class _LedgerScreenState extends State<LedgerScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('TOTAL BILLED (LOADED)', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8))),
+                        Text(isMobile ? 'BILLED' : 'TOTAL BILLED (LOADED)', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8))),
                         const SizedBox(height: 4),
-                        Text(
+                        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(
                           currencyFormat.format(totalBilled),
                           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                        ),
+                        )),
                         if (_invoiceFilter == 'ALL')
                            Container(height: 2, width: 40, color: const Color(0xFF2563EB), margin: const EdgeInsets.only(top: 4)),
                       ],
@@ -1164,12 +1159,12 @@ class _LedgerScreenState extends State<LedgerScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('TOTAL PAID (LOADED)', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8))),
+                      Text(isMobile ? 'PAID' : 'TOTAL PAID (LOADED)', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8))),
                       const SizedBox(height: 4),
-                      Text(
+                      FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(
                         currencyFormat.format(totalPaid),
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)),
-                      ),
+                      )),
                     ],
                   ),
                 ),
@@ -1188,7 +1183,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _isAllTransactionsMode ? 'REMAINING DUE (LOADED)' : 'TOTAL OUTSTANDING',
+                            isMobile ? 'DUE' : (_isAllTransactionsMode ? 'REMAINING DUE (LOADED)' : 'TOTAL OUTSTANDING'),
                             style: TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.bold,
@@ -1196,14 +1191,14 @@ class _LedgerScreenState extends State<LedgerScreen> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          Text(
+                          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(
                             currencyFormat.format(_isAllTransactionsMode ? (totalBilled - totalPaid) : calculatedOutstanding),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
                               color: calculatedOutstanding > 0 ? const Color(0xFFDC2626) : const Color(0xFF16A34A),
                             ),
-                          ),
+                          )),
                         ],
                       ),
                     ),
@@ -1211,14 +1206,15 @@ class _LedgerScreenState extends State<LedgerScreen> {
                 ),
               ],
             ),
-          ),
-
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          );
+    final Widget filterBar = Padding(
+            padding: EdgeInsets.symmetric(horizontal: isMobile ? 14.0 : 16.0, vertical: isMobile ? 0 : 8.0),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     const Text('Filter: ', style: TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.bold)),
                     const SizedBox(width: 4),
@@ -1237,6 +1233,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                   ],
                 ),
                 Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     const Text('Sort: ', style: TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.bold)),
                     const SizedBox(width: 4),
@@ -1257,11 +1254,8 @@ class _LedgerScreenState extends State<LedgerScreen> {
                 ),
               ],
             ),
-          ),
-
-          Expanded(
-            child: filteredBills.isEmpty
-                ? Center(
+          );
+    final Widget emptyState = Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: const [
@@ -1273,10 +1267,8 @@ class _LedgerScreenState extends State<LedgerScreen> {
                         ),
                       ],
                     ),
-                  )
-                : Column(
-                    children: [
-                      Container(
+                  );
+    final Widget tableHeader = Container(
                         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                         decoration: BoxDecoration(
@@ -1297,14 +1289,8 @@ class _LedgerScreenState extends State<LedgerScreen> {
                             const Expanded(flex: 2, child: Text('ACTION', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF475569)))),
                           ],
                         ),
-                      ),
-                      
-                      Expanded(
-                        child: ListView.builder(
-                          controller: _ledgerScrollController,
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          itemCount: filteredBills.length + (_hasMoreLedger ? 1 : 0),
-                          itemBuilder: (context, index) {
+                      );
+    Widget billItemBuilder(BuildContext context, int index) {
                             if (index == filteredBills.length) {
                               return const Padding(
                                 padding: EdgeInsets.all(16.0),
@@ -1364,7 +1350,7 @@ class _LedgerScreenState extends State<LedgerScreen> {
                             }
 
                             return Container(
-                              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                              margin: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 16, vertical: 6),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(12),
@@ -1391,8 +1377,8 @@ class _LedgerScreenState extends State<LedgerScreen> {
                                         });
                                       },
                                       child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                                        child: Row(
+                                        padding: isMobile ? const EdgeInsets.fromLTRB(14, 12, 4, 12) : const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                                        child: isMobile ? _buildMobileBillSummary(bill, dateStr, total, paid, outstanding, statusLabel, badgeBg, badgeText, isExpanded) : Row(
                                           children: [
                                             Expanded(flex: 3, child: Text(dateStr, style: const TextStyle(fontSize: 13, color: Color(0xFF0F172A)))),
                                             if (_isAllTransactionsMode)
@@ -1447,7 +1433,368 @@ class _LedgerScreenState extends State<LedgerScreen> {
                                                 alignment: Alignment.centerLeft,
                                                 child: GestureDetector(
                                                   onTap: () {},
-                                                  child: PopupMenuButton<String>(
+                                                  child: _buildBillActionsMenu(bill),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    
+                                    if (isExpanded)
+                                      Container(
+                                        padding: const EdgeInsets.all(16),
+                                        color: const Color(0xFFF1F5F9).withOpacity(0.5),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                const Text(
+                                                  'PAYMENT HISTORY',
+                                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                                                ),
+                                                if (outstanding > 0)
+                                                  ElevatedButton.icon(
+                                                    style: ElevatedButton.styleFrom(
+                                                      backgroundColor: const Color(0xFF0F2C59),
+                                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                                    ),
+                                                    onPressed: () => _showRecordPaymentDialog(bill),
+                                                    icon: const Icon(Icons.add, size: 14, color: Colors.white),
+                                                    label: const Text(
+                                                      'Add Payment',
+                                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 8),
+                                            if (unifiedPayments.isEmpty)
+                                              const Padding(
+                                                padding: EdgeInsets.symmetric(vertical: 8.0),
+                                                child: Text('No payments recorded for this invoice.', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                                              )
+                                            else
+                                              isMobile ? _buildMobilePaymentList(unifiedPayments) : Table(
+                                                border: TableBorder.all(color: const Color(0xFFE2E8F0), width: 1, borderRadius: BorderRadius.circular(6)),
+                                                columnWidths: const {
+                                                  0: FlexColumnWidth(3),
+                                                  1: FlexColumnWidth(3),
+                                                  2: FlexColumnWidth(2),
+                                                  3: FlexColumnWidth(4),
+                                                },
+                                                children: [
+                                                  TableRow(
+                                                    decoration: const BoxDecoration(color: Color(0xFFE2E8F0)),
+                                                    children: const [
+                                                      Padding(padding: EdgeInsets.all(8.0), child: Text('DATE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
+                                                      Padding(padding: EdgeInsets.all(8.0), child: Text('AMOUNT', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
+                                                      Padding(padding: EdgeInsets.all(8.0), child: Text('MODE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
+                                                      Padding(padding: EdgeInsets.all(8.0), child: Text('NOTES', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
+                                                    ],
+                                                  ),
+                                                  ...unifiedPayments.map((p) {
+                                                    final paymentDateRaw = p['payment_date'];
+                                                     final paymentDateTime = paymentDateRaw != null
+                                                        ? (DateTime.tryParse(paymentDateRaw.toString())?.toLocal() ?? DateTime.now())
+                                                        : DateTime.now();
+                                                    final pDateStr = DateFormat('dd MMM yyyy HH:mm').format(paymentDateTime);
+                                                    final pAmt = double.tryParse(p['amount'].toString()) ?? 0.0;
+                                                    return TableRow(
+                                                      children: [
+                                                        Padding(padding: const EdgeInsets.all(8.0), child: Text(pDateStr, style: const TextStyle(fontSize: 11))),
+                                                        Padding(padding: const EdgeInsets.all(8.0), child: Text(currencyFormat.format(pAmt), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)))),
+                                                        Padding(padding: const EdgeInsets.all(8.0), child: Text(p['mode'].toString(), style: const TextStyle(fontSize: 11))),
+                                                        Padding(padding: const EdgeInsets.all(8.0), child: Text(p['notes'].toString(), style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)))),
+                                                      ],
+                                                    );
+                                                  })
+                                                ],
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            );
+    }
+
+    if (isMobile) {
+      return Container(
+        color: const Color(0xFFF8FAFC),
+        child: ListView.builder(
+          controller: _ledgerScrollController,
+          padding: const EdgeInsets.only(bottom: 24),
+          itemCount: 1 + (filteredBills.isEmpty ? 1 : filteredBills.length + (_hasMoreLedger ? 1 : 0)),
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [headerCard, summaryCard, filterBar],
+              );
+            }
+            if (filteredBills.isEmpty) {
+              return Padding(padding: const EdgeInsets.only(top: 48), child: emptyState);
+            }
+            return billItemBuilder(context, index - 1);
+          },
+        ),
+      );
+    }
+
+    return Container(
+      color: const Color(0xFFF8FAFC),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          headerCard,
+          summaryCard,
+          filterBar,
+          Expanded(
+            child: filteredBills.isEmpty
+                ? emptyState
+                : Column(
+                    children: [
+                      tableHeader,
+                      Expanded(
+                        child: ListView.builder(
+                          controller: _ledgerScrollController,
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          itemCount: filteredBills.length + (_hasMoreLedger ? 1 : 0),
+                          itemBuilder: billItemBuilder,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------- Mobile ledger helpers ----------
+  Widget _buildMobileLedgerHeader(double calculatedOutstanding) {
+    final name = _isAllTransactionsMode
+        ? 'All Transactions'
+        : (_selectedLedger!['customer_name']?.toString() ?? '');
+    final subtitle = _isAllTransactionsMode
+        ? 'All bills across the store'
+        : 'Phone: ${_selectedLedger!['customer_phone'] ?? ''}';
+    final buttonStyle = ElevatedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      elevation: 0,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 20,
+              backgroundColor: _isAllTransactionsMode
+                  ? const Color(0xFF2563EB)
+                  : (calculatedOutstanding > 0 ? const Color(0xFFFEE2E2) : const Color(0xFF2563EB)),
+              child: _isAllTransactionsMode
+                  ? const Icon(Icons.receipt_long_rounded, color: Colors.white, size: 20)
+                  : Text(
+                      name.isNotEmpty ? name.substring(0, 1).toUpperCase() : 'C',
+                      style: TextStyle(
+                        color: calculatedOutstanding > 0 ? const Color(0xFFEF4444) : Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (!_isAllTransactionsMode)
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _showStatementPreviewDialog,
+                  icon: const Icon(Icons.description_outlined, size: 16, color: Colors.white),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('STATEMENT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                  ),
+                  style: buttonStyle.copyWith(backgroundColor: WidgetStateProperty.all(const Color(0xFF64748B))),
+                ),
+              ),
+              if (calculatedOutstanding > 0) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _showBulkPaymentDialog,
+                    icon: const Icon(Icons.account_balance_wallet_outlined, size: 16, color: Colors.white),
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('BULK PAYMENT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                    ),
+                    style: buttonStyle.copyWith(backgroundColor: WidgetStateProperty.all(const Color(0xFF2563EB))),
+                  ),
+                ),
+              ],
+            ],
+          )
+        else
+          ElevatedButton.icon(
+            onPressed: _showTransactionsPdfExportDialog,
+            icon: const Icon(Icons.picture_as_pdf_rounded, size: 16, color: Colors.white),
+            label: const Text('DOWNLOAD PDF REPORT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+            style: buttonStyle.copyWith(backgroundColor: WidgetStateProperty.all(const Color(0xFF2563EB))),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildMobileBillSummary(dynamic bill, String dateStr, double total, double paid, double outstanding,
+      String statusLabel, Color badgeBg, Color badgeText, bool isExpanded) {
+    final title = _isAllTransactionsMode
+        ? (bill['customer_name']?.toString() ?? 'Guest')
+        : bill['invoice_number'].toString();
+    final subtitle = _isAllTransactionsMode ? '${bill['invoice_number']}  •  $dateStr' : dateStr;
+
+    Widget amount(String label, double value, Color color) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8), letterSpacing: 0.4)),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(currencyFormat.format(value), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: color)),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF0F172A))),
+                  const SizedBox(height: 2),
+                  Text(subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(10)),
+              child: Text(statusLabel, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: badgeText)),
+            ),
+            _buildBillActionsMenu(bill),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: Row(
+            children: [
+              Expanded(child: amount('TOTAL', total, const Color(0xFF0F172A))),
+              Expanded(child: amount('PAID', paid, const Color(0xFF16A34A))),
+              Expanded(
+                child: amount('DUE', outstanding, outstanding > 0 ? const Color(0xFFEF4444) : const Color(0xFF16A34A)),
+              ),
+              Icon(isExpanded ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 20, color: const Color(0xFF94A3B8)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMobilePaymentList(List<Map<String, dynamic>> payments) {
+    return Column(
+      children: payments.map((p) {
+        final raw = p['payment_date'];
+        final dt = raw != null ? (DateTime.tryParse(raw.toString())?.toLocal() ?? DateTime.now()) : DateTime.now();
+        final amt = double.tryParse(p['amount'].toString()) ?? 0.0;
+        final notes = p['notes']?.toString() ?? '';
+        return Container(
+          margin: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(DateFormat('dd MMM yyyy, HH:mm').format(dt),
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF334155))),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(4)),
+                    child: Text(p['mode'].toString(),
+                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(currencyFormat.format(amt),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF16A34A))),
+                ],
+              ),
+              if (notes.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(notes, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+              ],
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildBillActionsMenu(dynamic bill) {
+                                                  return PopupMenuButton<String>(
                                                     icon: const Icon(Icons.more_vert_rounded, size: 20, color: Color(0xFF64748B)),
                                                     tooltip: 'Actions',
                                                     onSelected: (value) async {
@@ -1544,117 +1891,41 @@ class _LedgerScreenState extends State<LedgerScreen> {
                                                         ),
                                                       ),
                                                     ],
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    
-                                    if (isExpanded)
-                                      Container(
-                                        padding: const EdgeInsets.all(16),
-                                        color: const Color(0xFFF1F5F9).withOpacity(0.5),
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Row(
-                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                              children: [
-                                                const Text(
-                                                  'PAYMENT HISTORY',
-                                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
-                                                ),
-                                                if (outstanding > 0)
-                                                  ElevatedButton.icon(
-                                                    style: ElevatedButton.styleFrom(
-                                                      backgroundColor: const Color(0xFF0F2C59),
-                                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                                    ),
-                                                    onPressed: () => _showRecordPaymentDialog(bill),
-                                                    icon: const Icon(Icons.add, size: 14, color: Colors.white),
-                                                    label: const Text(
-                                                      'Add Payment',
-                                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
-                                                    ),
-                                                  ),
-                                              ],
-                                            ),
-                                            const SizedBox(height: 8),
-                                            if (unifiedPayments.isEmpty)
-                                              const Padding(
-                                                padding: EdgeInsets.symmetric(vertical: 8.0),
-                                                child: Text('No payments recorded for this invoice.', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                                              )
-                                            else
-                                              Table(
-                                                border: TableBorder.all(color: const Color(0xFFE2E8F0), width: 1, borderRadius: BorderRadius.circular(6)),
-                                                columnWidths: const {
-                                                  0: FlexColumnWidth(3),
-                                                  1: FlexColumnWidth(3),
-                                                  2: FlexColumnWidth(2),
-                                                  3: FlexColumnWidth(4),
-                                                },
-                                                children: [
-                                                  TableRow(
-                                                    decoration: const BoxDecoration(color: Color(0xFFE2E8F0)),
-                                                    children: const [
-                                                      Padding(padding: EdgeInsets.all(8.0), child: Text('DATE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-                                                      Padding(padding: EdgeInsets.all(8.0), child: Text('AMOUNT', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-                                                      Padding(padding: EdgeInsets.all(8.0), child: Text('MODE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-                                                      Padding(padding: EdgeInsets.all(8.0), child: Text('NOTES', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF475569)))),
-                                                    ],
-                                                  ),
-                                                  ...unifiedPayments.map((p) {
-                                                    final paymentDateRaw = p['payment_date'];
-                                                     final paymentDateTime = paymentDateRaw != null
-                                                        ? (DateTime.tryParse(paymentDateRaw.toString())?.toLocal() ?? DateTime.now())
-                                                        : DateTime.now();
-                                                    final pDateStr = DateFormat('dd MMM yyyy HH:mm').format(paymentDateTime);
-                                                    final pAmt = double.tryParse(p['amount'].toString()) ?? 0.0;
-                                                    return TableRow(
-                                                      children: [
-                                                        Padding(padding: const EdgeInsets.all(8.0), child: Text(pDateStr, style: const TextStyle(fontSize: 11))),
-                                                        Padding(padding: const EdgeInsets.all(8.0), child: Text(currencyFormat.format(pAmt), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF16A34A)))),
-                                                        Padding(padding: const EdgeInsets.all(8.0), child: Text(p['mode'].toString(), style: const TextStyle(fontSize: 11))),
-                                                        Padding(padding: const EdgeInsets.all(8.0), child: Text(p['notes'].toString(), style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)))),
-                                                      ],
-                                                    );
-                                                  })
-                                                ],
-                                              ),
-                                          ],
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ],
-      ),
-    );
+                                                  );
   }
+
 
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width >= 800;
+    final showMobileDetail = !isWide && (_selectedCustomer != null || _isAllTransactionsMode);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
+        leading: showMobileDetail
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Back to customers',
+                onPressed: () => setState(() {
+                  _selectedCustomer = null;
+                  _isAllTransactionsMode = false;
+                  _selectedLedger = null;
+                }),
+              )
+            : null,
+        titleSpacing: showMobileDetail ? 0 : null,
+        title: Row(
           children: [
-            Icon(Icons.account_balance_outlined, color: Color(0xFF2563EB)),
-            SizedBox(width: 8),
-            Text('Outstanding Ledgers', style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5, color: Color(0xFF0F172A))),
+            const Icon(Icons.account_balance_outlined, color: Color(0xFF2563EB)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                showMobileDetail ? 'Ledger Details' : (isWide ? 'Outstanding Ledgers' : 'Ledgers'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5, color: Color(0xFF0F172A)),
+              ),
+            ),
           ],
         ),
         elevation: 0,

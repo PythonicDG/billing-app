@@ -49,8 +49,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
     required Color valueColor,
     required Color accentColor,
   }) {
+    final bool compact = MediaQuery.of(context).size.width < 600;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 16, vertical: 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
@@ -74,7 +75,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ),
             child: Icon(icon, color: iconColor, size: 16),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: compact ? 8 : 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -82,23 +83,28 @@ class _ProductsScreenState extends State<ProductsScreen> {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
-                    fontSize: 10,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: compact ? 9 : 10,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF64748B),
                     letterSpacing: 0.5,
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: valueColor,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    style: TextStyle(
+                      fontSize: compact ? 14 : 15,
+                      fontWeight: FontWeight.bold,
+                      color: valueColor,
+                    ),
+                    maxLines: 1,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -117,24 +123,24 @@ class _ProductsScreenState extends State<ProductsScreen> {
     final lowStockCount = (analytics['low_stock_items'] as num?)?.toInt() ?? 0;
     final outOfStockCount = (analytics['out_of_stock_items'] as num?)?.toInt() ?? 0;
 
+    final bool isMobileView = MediaQuery.of(context).size.width < 600;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      padding: EdgeInsets.symmetric(horizontal: isMobileView ? 10.0 : 16.0, vertical: isMobileView ? 4.0 : 8.0),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          int crossAxisCount = 4;
-          if (constraints.maxWidth < 600) {
-            crossAxisCount = 1;
-          } else if (constraints.maxWidth < 1000) {
-            crossAxisCount = 2;
-          }
+          final bool isCompact = constraints.maxWidth < 600;
+          final int crossAxisCount = constraints.maxWidth < 1000 ? 2 : 4;
 
-          return GridView.count(
-            crossAxisCount: crossAxisCount,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
+          return GridView(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: crossAxisCount,
+              crossAxisSpacing: isCompact ? 8 : 12,
+              mainAxisSpacing: isCompact ? 8 : 12,
+              mainAxisExtent: isCompact ? 62 : 68,
+            ),
             shrinkWrap: true,
+            padding: EdgeInsets.zero,
             physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: crossAxisCount == 1 ? 5.5 : 3.5,
             children: [
               _buildStatCard(
                 icon: Icons.account_balance_wallet_outlined,
@@ -178,21 +184,69 @@ class _ProductsScreenState extends State<ProductsScreen> {
   @override
   Widget build(BuildContext context) {
     final productProvider = Provider.of<ProductProvider>(context);
+    final bool isMobile = MediaQuery.of(context).size.width < 700;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
       appBar: AppBar(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.inventory_2_outlined, color: Color(0xFF2563EB)),
-            SizedBox(width: 8),
-            Text(
-              'Inventory Dashboard',
-              style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5, color: Color(0xFF0F172A)),
+            const Icon(Icons.inventory_2_outlined, color: Color(0xFF2563EB)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                isMobile ? 'Inventory' : 'Inventory Dashboard',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5, color: Color(0xFF0F172A)),
+              ),
             ),
           ],
         ),
-        actions: [
+        actions: isMobile
+            ? [
+                IconButton(
+                  icon: const Icon(Icons.sort_outlined),
+                  tooltip: 'Sort Inventory',
+                  onPressed: () => _showSortOptions(context, productProvider),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.refresh_outlined),
+                  tooltip: 'Refresh',
+                  onPressed: () {
+                    Provider.of<ProductProvider>(context, listen: false).fetchProducts(pageSize: 12);
+                    Provider.of<ProductProvider>(context, listen: false).fetchInventoryAnalytics();
+                  },
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'More',
+                  icon: const Icon(Icons.more_vert_rounded),
+                  onSelected: (v) {
+                    if (v == 'export') _handleExport(context, productProvider);
+                    if (v == 'bulk') _showBulkUploadDialog(context, productProvider);
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'export',
+                      child: Row(children: [
+                        Icon(Icons.download_outlined, color: Color(0xFF059669), size: 20),
+                        SizedBox(width: 10),
+                        Text('Export CSV'),
+                      ]),
+                    ),
+                    PopupMenuItem(
+                      value: 'bulk',
+                      child: Row(children: [
+                        Icon(Icons.cloud_upload_outlined, color: Color(0xFF2563EB), size: 20),
+                        SizedBox(width: 10),
+                        Text('Bulk Upload'),
+                      ]),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 4),
+              ]
+            : [
           IconButton(
             icon: const Icon(Icons.sort_outlined),
             tooltip: 'Sort Inventory',
@@ -228,13 +282,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
               },
             ),
           const SizedBox(width: 8),
-        ],
+              ],
         elevation: 0,
         backgroundColor: Colors.transparent,
       ),
       drawer: const AppDrawer(),
       body: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: EdgeInsets.all(isMobile ? 8.0 : 16.0),
         child: Container(
           decoration: BoxDecoration(
             color: Colors.white,
@@ -252,7 +306,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             children: [
               // Elegant Search Bar with Inline Add Action
               Padding(
-                padding: const EdgeInsets.all(16.0),
+                padding: EdgeInsets.fromLTRB(isMobile ? 10 : 16, isMobile ? 10 : 16, isMobile ? 10 : 16, isMobile ? 6 : 16),
                 child: Row(
                   children: [
                     Expanded(
@@ -260,7 +314,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         controller: _searchController,
                         style: const TextStyle(fontSize: 14.5, color: Color(0xFF0F172A)),
                         decoration: InputDecoration(
-                          hintText: 'Search by product name or brand...',
+                          hintText: isMobile ? 'Search products or brand...' : 'Search by product name or brand...',
                           prefixIcon: const Icon(Icons.search_outlined, color: Color(0xFF2563EB)),
                           suffixIcon: _searchController.text.isNotEmpty
                               ? IconButton(
@@ -273,7 +327,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                               : null,
                           filled: true,
                           fillColor: const Color(0xFFF1F5F9),
-                          contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+                          contentPadding: EdgeInsets.symmetric(vertical: isMobile ? 12 : 16, horizontal: isMobile ? 12 : 20),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                             borderSide: BorderSide.none,
@@ -299,7 +353,24 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         },
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    SizedBox(width: isMobile ? 8 : 12),
+                    if (isMobile)
+                      SizedBox(
+                        height: 46,
+                        width: 46,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF2563EB),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: EdgeInsets.zero,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          onPressed: () => _showProductForm(context),
+                          child: const Icon(Icons.add, color: Colors.white, size: 22),
+                        ),
+                      )
+                    else
                       SizedBox(
                         height: 52,
                         child: ElevatedButton.icon(
@@ -327,7 +398,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
           // Filter Chips for one-tap filtering
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+            padding: EdgeInsets.symmetric(horizontal: isMobile ? 10.0 : 16.0, vertical: isMobile ? 4.0 : 8.0),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -436,6 +507,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         final provider = productProvider;
                         final paginatedProducts = provider.products;
 
+                        if (isMobile) {
+                          return _buildMobileProductList(paginatedProducts);
+                        }
                         return LayoutBuilder(
                           builder: (context, constraints) {
                             final double minWidth = 1000.0;
@@ -631,6 +705,171 @@ class _ProductsScreenState extends State<ProductsScreen> {
   ),
 );
 }
+
+  // Mobile-friendly inventory list: one readable card per product instead of a wide table
+  Widget _buildMobileProductList(List<Product> products) {
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(10, 2, 10, 12),
+      itemCount: products.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (context, index) {
+        final product = products[index];
+        final isOutOfStock = product.totalStockInCent <= 0;
+        final isLowStock = product.entryMode == 'piece'
+            ? (product.stockQuantity > 0 && product.stockQuantity <= product.minStockLevel)
+            : (product.totalStockInCent > 0 && product.totalStockInCent <= product.minStockLevel);
+        final Color statusColor = isOutOfStock
+            ? const Color(0xFFEF4444)
+            : isLowStock
+                ? const Color(0xFFF97316)
+                : const Color(0xFF16A34A);
+        final Color statusBg = isOutOfStock
+            ? const Color(0xFFFEF2F2)
+            : isLowStock
+                ? const Color(0xFFFFF7ED)
+                : const Color(0xFFF0FDF4);
+        final String statusLabel = isOutOfStock ? 'OUT OF STOCK' : isLowStock ? 'LOW STOCK' : 'IN STOCK';
+        final String stockText = product.entryMode == 'cent'
+            ? '${product.totalStockInCent.toStringAsFixed(1)} cent'
+            : '${(product.totalStockInCent * 10).toInt()} pcs';
+        final String perCaseText = product.entryMode == 'cent'
+            ? '${product.centInPerCs} cent'
+            : '${(product.centInPerCs * 10).toInt()} pcs';
+
+        Widget stat(String label, String value, {Color color = const Color(0xFF0F172A), bool bold = false}) {
+          return Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8), letterSpacing: 0.3)),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(value,
+                      style: TextStyle(
+                          fontSize: 13, fontWeight: bold ? FontWeight.bold : FontWeight.w600, color: color)),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: isOutOfStock || isLowStock ? statusColor.withOpacity(0.35) : const Color(0xFFE2E8F0)),
+          ),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 4, 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            product.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF0F172A)),
+                          ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              if (product.brand.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    product.brand.toUpperCase(),
+                                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                                  ),
+                                ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(6)),
+                                child: Text(
+                                  statusLabel,
+                                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: statusColor),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: 'Actions',
+                      icon: const Icon(Icons.more_vert_rounded, color: Color(0xFF64748B), size: 20),
+                      onSelected: (v) {
+                        if (v == 'restock') _showRestockDialog(context, product);
+                        if (v == 'edit') _showProductForm(context, product: product);
+                        if (v == 'delete') _confirmDelete(context, product);
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'restock',
+                          child: Row(children: [
+                            Icon(Icons.add_business_outlined, color: Color(0xFF059669), size: 18),
+                            SizedBox(width: 10),
+                            Text('Restock'),
+                          ]),
+                        ),
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Row(children: [
+                            Icon(Icons.edit_outlined, color: Color(0xFF2563EB), size: 18),
+                            SizedBox(width: 10),
+                            Text('Edit'),
+                          ]),
+                        ),
+                        PopupMenuDivider(),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Row(children: [
+                            Icon(Icons.delete_outline_outlined, color: Color(0xFFEF4444), size: 18),
+                            SizedBox(width: 10),
+                            Text('Delete', style: TextStyle(color: Color(0xFFEF4444))),
+                          ]),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    stat('PURCHASE', product.formattedPrice(product.purchasePrice)),
+                    stat('SELLING', product.formattedPrice(product.sellingPrice), color: const Color(0xFF2563EB), bold: true),
+                    stat('PER CASE', perCaseText),
+                    stat('STOCK', stockText, color: statusColor, bold: true),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   Widget _buildPagination(int totalPages, ProductProvider provider) {
     final currentPage = provider.currentPage;
